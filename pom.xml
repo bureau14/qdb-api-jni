@@ -6,7 +6,7 @@
   <groupId>net.quasardb</groupId>
   <artifactId>jni</artifactId>
   <packaging>jar</packaging>
-  <version>3.14.4</version>
+  <version>3.14.5-SNAPSHOT</version>
   <name>quasardb</name>
 
   <description>
