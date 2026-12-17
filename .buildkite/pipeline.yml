@@ -1,0 +1,66 @@
+env:
+  CMAKE_GENERATOR: Ninja
+  JAVA_PATH: $$QDB_CICD_AGENT_JAVA_PATH
+  JAVA_HOME: $$QDB_CICD_AGENT_JAVA_HOME
+
+steps:
+  - step_id: build
+    label: Build
+    matrix:
+      setup:
+        platform:
+          [
+            freebsd-amd64-core2,
+            linux-amd64-core2,
+            windows-amd64-core2,
+            macos-aarch64,
+          ]
+        build_type: [Release]
+      adjustments:
+        - with: { os: linux }
+          container:
+            image: bureau14/builder:rhel7
+            volumes: ["/var/lib/ccache:/var/lib/ccache"]
+        - with: { os: [linux, freebsd, macos] }
+          env:
+            CMAKE_C_COMPILER: $$QDB_CICD_AGENT_CC
+            CMAKE_CXX_COMPILER: $$QDB_CICD_AGENT_CXX
+        - with: { os: [linux, windows] }
+          env: { CMAKE_ASM_NASM_COMPILER: $$QDB_CICD_AGENT_YASM }
+        - with: { os: windows }
+          env: { WINDOWS_TARGET_ARCH: win64 }
+        - with: { cpu: core2 }
+          env: { QDB_CPU_ARCHITECTURE_CORE2: "ON" }
+    env:
+      CMAKE_BUILD_TYPE: "{{matrix.build_type}}"
+      QDB_COMPILER_LAUNCHER: $$QDB_CICD_AGENT_CCACHE
+    commands:
+      - bash scripts/teamcity/10.build.sh
+      - echo \"+++ Start Services\"
+      - bash scripts/tests/setup/start-services.sh
+      - echo \"+++ Run Tests\"
+      - bash scripts/teamcity/20.test.sh
+      - echo \"+++ Run Examples\"
+      - bash scripts/teamcity/30.example.sh
+    plugins:
+      - bureau14/qdb-artifacts#master:
+          # Dependent APIs build against the Release QuasarDB binaries: each
+          # download takes the variant <os>-<cpu>-release that the library writes.
+          download:
+            clean: true
+            projects:
+              - project_id: quasardb-build
+                step: build
+                output-dir: qdb
+                extract: true
+                files:
+                  - "*-c-api.tar.zst!*"
+                  - "*-server.tar.zst!*"
+                  - "*-utils.tar.zst!*"
+          upload:
+            files: ["target/*.jar"]
+            base_dir: target
+          promote: {}
+      - bureau14/qdb-test-report#master:
+          job:
+            junit_input_path: "target/surefire-reports/TEST-*.xml"
