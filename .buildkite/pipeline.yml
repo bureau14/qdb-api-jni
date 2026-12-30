@@ -19,7 +19,7 @@ steps:
       adjustments:
         - with: { os: linux }
           container:
-            image: bureau14/builder:rhel7
+            image: bureau14/builder:rhel8
             volumes: ["/var/lib/ccache:/var/lib/ccache"]
         - with: { os: [linux, freebsd, macos] }
           env:
